@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>QUARRY BLAST — 60s Survival Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <!-- HUD -->
+    <div class="hud">
+      <div class="hud-left">
+        <div class="hearts" id="hudHearts">
+          <span class="heart">❤️</span>
+          <span class="heart">❤️</span>
+          <span class="heart">❤️</span>
+        </div>
+        <div class="stats-mini">
+          <span id="wrapBomb">💣<b id="statBombs">1</b><small id="timerBomb"></small></span>
+          <span id="wrapRange">🔥<b id="statRange">1</b><small id="timerRange"></small></span>
+          <span id="wrapSpeed">⚡<b id="statSpeed">1.00x</b><small id="timerSpeed"></small></span>
+        </div>
+      </div>
+
+      <div class="timer-box">
+        <div class="timer-label">KALAN SÜRE</div>
+        <div class="timer-val" id="hudTimer">60.0</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="score-val" id="hudScore">0</div>
+        <div class="phase-badge" id="hudPhase">0-20s ISINMA</div>
+      </div>
+    </div>
+
+    <!-- DAILY CHALLENGE -->
+    <section class="daily-card" id="dailyCard">
+      <div class="daily-left">
+        <div class="daily-top">
+          <span class="daily-tag">🔥 GÜNLÜK MEYDAN OKUMA</span>
+          <span class="daily-streak" id="dailyStreak">🔥 Seri başlat</span>
+        </div>
+        <div class="daily-title" id="dailyTitle">Günlük yükleniyor...</div>
+        <div class="daily-desc" id="dailyDesc"></div>
+        <div class="daily-mod" id="dailyMod"></div>
+      </div>
+      <div class="daily-right">
+        <div class="daily-progress-bar">
+          <span id="dailyProgressFill"></span>
+        </div>
+        <div class="daily-progress-row">
+          <span id="dailyProgressText">0 / 0</span>
+          <span class="daily-reward" id="dailyReward">Ödül: +0 bonus</span>
+        </div>
+        <div class="daily-reset" id="dailyReset">Yeni görev: 00:00:00</div>
+      </div>
+    </section>
+
+    <!-- ARENA + SIDE LEADERBOARD -->
+    <div class="arena-row">
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="520" height="520"></canvas>
+
+      <!-- START OVERLAY -->
+      <div class="overlay" id="startOverlay">
+        <h1 class="title">QUARRY BLAST</h1>
+        <p class="subtitle">
+          13×13 taş ocağı arenasında <b>60 saniye</b> hayatta kal! Renkli sandıkları patlatıp güçlendirme al, Pixel simgelerini topla.
+        </p>
+
+        <!-- PIXELS KARAKTER SEÇİCİ -->
+        <div class="avatar-picker">
+          <div class="avatar-preview-box">
+            <canvas id="avatarPreview" width="52" height="58"></canvas>
+          </div>
+          <div class="avatar-controls">
+            <div class="avatar-row">
+              <input id="pixelsUserInput" type="text" maxlength="24" placeholder="Pixels adın (ör. ILIYYAN)" />
+              <button class="btn-secondary avatar-btn" id="btnFetchAvatar" onclick="loadPixelsAvatar()">Getir</button>
+            </div>
+            <div id="avatarStatus" class="avatar-status">İsteğe bağlı: Pixels karakterini çek</div>
+          </div>
+        </div>
+
+        <button class="btn-primary" onclick="startGame()">MAÇI BAŞLAT</button>
+
+        <div class="legend">
+          <b>Klavye:</b> WASD / Ok Tuşları + <b>SPACE</b> (Bomba)<br />
+          <b>Mouse:</b> Sol Tık / Basılı Tut (Yönlendir) · Sağ Tık (Bomba)<br />
+          <b>Puan:</b> Pixel (<b>+1</b>) · Yavaş Arı (<b>+3</b>) · Hızlı Arı (<b>+5</b>)
+        </div>
+      </div>
+
+      <!-- GAME OVER / CELEBRATION OVERLAY -->
+      <div class="overlay hidden" id="endOverlay">
+        <canvas id="confettiCanvas" width="520" height="520"></canvas>
+
+        <div class="cel-card">
+          <button class="cel-close" onclick="closeCelebrationWindow()" title="Kapat">✕</button>
+          <div class="cel-badge">🎉</div>
+          <h1 class="title cel-title" id="endTitle">TEBRİKLER!</h1>
+          <p class="cel-message" id="celMessage">Tebrikler, <b>0 Puan</b> kazandınız!</p>
+          <p class="subtitle cel-sub" id="endSubtitle"></p>
+
+          <div class="summary-grid" id="endSummary">
+            <div>Toplam Skor</div><div id="sumScore">0</div>
+            <div>Hayatta Kalma</div><div id="sumTime">60.0s</div>
+            <div>Toplanan Pixel</div><div id="sumPixels">0</div>
+            <div>Kırılan Kasa</div><div id="sumCrates">0</div>
+            <div>Yavaş / Hızlı Arı</div><div id="sumKills">0 / 0</div>
+          </div>
+
+          <p class="daily-result" id="dailyResult"></p>
+
+          <p class="lb-submit-status" id="endLeaderboardStatus"></p>
+
+          <button class="btn-primary" onclick="startGame()">TEKRAR OYNA</button>
+        </div>
+      </div>
+
+      <!-- LEADERBOARD OVERLAY -->
+      <div class="overlay hidden" id="leaderboardOverlay">
+        <div class="lb-card">
+          <button class="cel-close" onclick="closeLeaderboard()" title="Kapat">✕</button>
+          <div class="cel-badge">🏆</div>
+          <h1 class="title lb-title">SKOR TABLOSU</h1>
+          <p class="subtitle lb-sub">Test modu: puanlar puana göre sıralanır, tarayıcı kapanınca sıfırlanır.</p>
+
+          <div class="lb-list" id="lbList">
+            <div class="lb-empty">Yükleniyor...</div>
+          </div>
+
+          <div class="lb-status" id="lbStatus"></div>
+
+          <div class="lb-actions">
+            <button class="btn-secondary" onclick="refreshLeaderboard()">🔄 Yenile</button>
+            <button class="btn-primary" onclick="closeLeaderboard()">KAPAT</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+      <!-- SIDE LEADERBOARD PANEL -->
+      <aside class="lb-panel" id="lbPanel">
+        <div class="lb-panel-head">
+          <span class="lb-panel-title">🏆 SKOR TABLOSU</span>
+          <button class="lb-refresh" onclick="refreshLeaderboard()" title="Yenile">🔄</button>
+        </div>
+        <div class="lb-list" id="lbListSide">
+          <div class="lb-empty">Yükleniyor...</div>
+        </div>
+        <div class="lb-status"></div>
+        <div class="lb-panel-foot">Test modu · oturum belleği</div>
+      </aside>
+    </div>
+
+    <!-- TOOLBAR -->
+    <div class="toolbar">
+      <span id="statusLine">En Yüksek: <b id="bestScore">0</b></span>
+      <div class="toolbar-actions">
+        <button id="btnLeaderboard" onclick="openLeaderboard()">🏆 Skor Tablosu</button>
+        <button id="btnTouchToggle" onclick="toggleTouchPad()">📱 Dokunmatik</button>
+        <button id="btnAudio" onclick="toggleMute()">🔊 Ses Açık</button>
+      </div>
+    </div>
+
+    <!-- MOBILE TOUCH CONTROLS -->
+    <div class="touch-controls" id="touchControls">
+      <div class="dpad">
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="up">▲</button>
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="left">◀</button>
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="right">▶</button>
+        <div class="dpad-empty"></div>
+        <button class="dpad-btn" data-dir="down">▼</button>
+        <div class="dpad-empty"></div>
+      </div>
+      <button class="bomb-btn" id="touchBombBtn">BOMB</button>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+  <script src="leaderboard.js"></script>
+  <script src="daily.js"></script>
+  <script src="game.js"></script>
+  <script src="celebration.js"></script>
+</body>
+</html>
