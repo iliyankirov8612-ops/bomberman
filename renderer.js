@@ -206,8 +206,12 @@ function drawArena(ctx, state, cfg) {
     ctx.strokeRect(x + 3, y + 3, TILE_PX - 6, TILE_PX - 6);
 
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 17px 'Pixelify Sans', monospace";
+    ctx.font = "800 18px 'Inter', system-ui, sans-serif";
     ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
+    ctx.strokeText("!", x + TILE_PX / 2, y + TILE_PX / 2 + 6);
     ctx.fillText("!", x + TILE_PX / 2, y + TILE_PX / 2 + 6);
   }
 
@@ -372,9 +376,13 @@ function drawArena(ctx, state, cfg) {
       ctx.fillStyle = "#fde047";
       ctx.fillRect(-8, -8, 16, 16);
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 11px 'Pixelify Sans', monospace";
+      ctx.font = "800 13px 'Inter', system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("P", 0, 4);
+      ctx.lineWidth = 2;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+      ctx.strokeText("P", 0, 5);
+      ctx.fillText("P", 0, 5);
     }
 
     ctx.restore();
@@ -718,10 +726,12 @@ function drawArena(ctx, state, cfg) {
   // 15. Puan / Bilgi Popupları
   for (const pop of state.popups) {
     ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-    ctx.font = "bold 14px 'Pixelify Sans', monospace";
+    ctx.font = "800 16px 'Inter', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillStyle = "#000";
-    ctx.fillText(pop.text, pop.x * TILE_PX + 1, pop.y * TILE_PX + 1);
+    ctx.lineWidth = 4;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.9)";
+    ctx.strokeText(pop.text, pop.x * TILE_PX, pop.y * TILE_PX);
     ctx.fillStyle = pop.color;
     ctx.fillText(pop.text, pop.x * TILE_PX, pop.y * TILE_PX);
     ctx.globalAlpha = 1;
