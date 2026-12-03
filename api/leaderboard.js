@@ -12,6 +12,9 @@
 //   - Skor = pixel + 3*slime + 5*mole olmalı (oyunun gerçek puan kuralı)
 //   - Pixel ve kill sayıları süreye göre üst sınırı aşamaz
 //   - IP başına dakikalık istek limiti
+//
+// Puanlama kümülatiftir: aynı oyuncunun maç puanları toplanır. Günlük meydan
+// okuma bonusu günde bir kez (oyuncu + tarih anahtarıyla) eklenir.
 // =========================================================================
 
 const crypto = require("crypto");
@@ -23,11 +26,14 @@ const REDIS_TOKEN =
 
 const RANK_KEY = "qb:leaderboard:rank";
 const META_KEY = "qb:leaderboard:meta";
+const PIXELS_KEY = "qb:leaderboard:pixels";
 const MATCH_PREFIX = "qb:match:";
 const MATCH_TTL = 600; // 10 dakika
 const TOP_LIMIT = 10;
 const MAX_KEPT = 500;
 const MAX_NAME_LEN = 24;
+const DAILY_BONUS_MAX = 30;
+const DAILY_BONUS_TTL = 259200; // 3 gün
 
 const MATCH_DURATION = 60.0;
 const TIME_TOLERANCE = 5.0; // başlangıç/bitiş ağ gecikmesi payı
@@ -112,6 +118,26 @@ function getClientIp(req) {
   return crypto.createHash("sha256").update(ip).digest("hex").slice(0, 24);
 }
 
+// İstemci yerel tarihini gönderir; saat dilimi farkı için ±1 gün pay bırak.
+function isAcceptableDailyDate(value) {
+  const text = String(value || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const parts = text.split("-").map(Number);
+  const sent = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+  const now = new Date();
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Math.abs(sent - today) <= 86400000;
+}
+
+function dailyBonusKey(dateKey, username) {
+  const userHash = crypto
+    .createHash("sha256")
+    .update(String(username).toLowerCase())
+    .digest("hex")
+    .slice(0, 16);
+  return `qb:daily:${dateKey}:${userHash}`;
+}
+
 async function checkRateLimit(ip, action) {
   const limit = action === "start" ? 30 : 20;
   const key = `qb:rl:${action}:${ip}`;
@@ -137,9 +163,14 @@ async function getTop(limit = TOP_LIMIT) {
   }
 
   let metaList = [];
+  let pixelList = [];
   if (usernames.length > 0) {
-    const [metaRaw] = await redisPipeline([["HMGET", META_KEY, ...usernames]]);
+    const [metaRaw, pixelRaw] = await redisPipeline([
+      ["HMGET", META_KEY, ...usernames],
+      ["HMGET", PIXELS_KEY, ...usernames]
+    ]);
     metaList = Array.isArray(metaRaw) ? metaRaw : [];
+    pixelList = Array.isArray(pixelRaw) ? pixelRaw : [];
   }
 
   return usernames.map((username, i) => {
@@ -153,7 +184,7 @@ async function getTop(limit = TOP_LIMIT) {
       rank: i + 1,
       username,
       score: scores[i],
-      pixels: Number(meta.pixels) || 0,
+      pixels: Number(pixelList[i]) || 0,
       crates: Number(meta.crates) || 0,
       time: Number(meta.time) || 0,
       victory: Boolean(meta.victory),
@@ -275,6 +306,29 @@ async function handleFinish(req, res, ip) {
     return res.status(400).json({ ok: false, error: "Öldürme sayısı süreye göre imkânsız." });
   }
 
+  // Günlük bonusu: günde bir kez, oyuncu + tarih anahtarıyla.
+  let dailyBonus = 0;
+  const requestedBonus = toInt(body.dailyBonus);
+  const dailyDate = String(body.dailyDate || "");
+  if (
+    Number.isFinite(requestedBonus) &&
+    requestedBonus > 0 &&
+    isAcceptableDailyDate(dailyDate)
+  ) {
+    dailyBonus = Math.min(DAILY_BONUS_MAX, requestedBonus);
+    const [claimed] = await redisPipeline([
+      [
+        "SET",
+        dailyBonusKey(dailyDate, username),
+        "1",
+        "EX",
+        String(DAILY_BONUS_TTL),
+        "NX"
+      ]
+    ]);
+    if (claimed !== "OK") dailyBonus = 0;
+  }
+
   const meta = {
     pixels,
     crates: Math.max(0, Math.min(200, toInt(body.crates) || 0)),
@@ -283,20 +337,17 @@ async function handleFinish(req, res, ip) {
     ts: Date.now()
   };
 
-  // GT: yalnızca yeni skor mevcut en iyiden büyükse güncelle.
-  const [changed] = await redisPipeline([
-    ["ZADD", RANK_KEY, "GT", String(score), username]
+  // Kümülatif puan: maç puanı + (varsa) günlük bonus.
+  const totalAdded = score + dailyBonus;
+  await redisPipeline([
+    ["ZINCRBY", RANK_KEY, String(totalAdded), username],
+    ["HINCRBY", PIXELS_KEY, username, String(pixels)],
+    ["HSET", META_KEY, username, JSON.stringify(meta)],
+    ["ZREMRANGEBYRANK", RANK_KEY, "0", String(-(MAX_KEPT + 1))]
   ]);
 
-  if (Number(changed) > 0) {
-    await redisPipeline([
-      ["HSET", META_KEY, username, JSON.stringify(meta)],
-      ["ZREMRANGEBYRANK", RANK_KEY, "0", String(-(MAX_KEPT + 1))]
-    ]);
-  }
-
   const leaderboard = await getTop(TOP_LIMIT);
-  return res.status(200).json({ ok: true, score, username, leaderboard });
+  return res.status(200).json({ ok: true, score, dailyBonus, username, leaderboard });
 }
 
 module.exports = async function handler(req, res) {

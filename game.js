@@ -721,42 +721,9 @@ function endGame(victory) {
 
   endOverlay.classList.remove("hidden");
 
-  const lbStatusEl = document.getElementById("endLeaderboardStatus");
-  if (lbStatusEl) {
-    lbStatusEl.textContent = "Skor tablosuna gönderiliyor...";
-    lbStatusEl.style.color = "";
-  }
-  if (typeof submitScoreToLeaderboard === "function") {
-    submitScoreToLeaderboard({
-      score: state.score,
-      pixels: state.stats.pixelsCollected,
-      slimes: state.stats.slimesKilled,
-      moles: state.stats.molesKilled,
-      crates: state.stats.cratesBroken,
-      time: state.elapsed,
-      victory
-    })
-      .then((res) => {
-        if (!lbStatusEl) return;
-        if (res && res.online) {
-          lbStatusEl.textContent = `🏆 Skor tablosuna kaydedildi: ${res.username}`;
-          lbStatusEl.style.color = "#86efac";
-        } else if (res && res.session) {
-          lbStatusEl.textContent = `🧪 ${res.reason}: ${res.username} — ${res.score} puan`;
-          lbStatusEl.style.color = "#fde68a";
-        } else {
-          const why = res && res.reason ? ` — ${res.reason}` : "";
-          lbStatusEl.textContent = `Skor kaydedilemedi${why}`;
-          lbStatusEl.style.color = "#fca5a5";
-        }
-      })
-      .catch(() => {
-        if (lbStatusEl) lbStatusEl.textContent = "Skor kaydedilemedi";
-      });
-  }
-
+  let dailyRes = null;
   if (typeof evaluateDailyAtEnd === "function") {
-    const dailyRes = evaluateDailyAtEnd(state, victory);
+    dailyRes = evaluateDailyAtEnd(state, victory);
     const dailyEl = document.getElementById("dailyResult");
     if (dailyEl) {
       if (dailyRes.justCompleted) {
@@ -770,6 +737,45 @@ function endGame(victory) {
         dailyEl.className = "daily-result";
       }
     }
+  }
+
+  const lbStatusEl = document.getElementById("endLeaderboardStatus");
+  if (lbStatusEl) {
+    lbStatusEl.textContent = "Skor tablosuna gönderiliyor...";
+    lbStatusEl.style.color = "";
+  }
+  if (typeof submitScoreToLeaderboard === "function") {
+    submitScoreToLeaderboard({
+      score: state.score,
+      pixels: state.stats.pixelsCollected,
+      slimes: state.stats.slimesKilled,
+      moles: state.stats.molesKilled,
+      crates: state.stats.cratesBroken,
+      time: state.elapsed,
+      victory,
+      dailyBonus: dailyRes && dailyRes.justCompleted ? dailyRes.bonus : 0,
+      dailyDate:
+        dailyRes && dailyRes.justCompleted ? dailyRes.challenge.key : ""
+    })
+      .then((res) => {
+        if (!lbStatusEl) return;
+        if (res && res.online) {
+          const dailyNote =
+            res.dailyBonus > 0 ? ` · günlük bonus +${res.dailyBonus}` : "";
+          lbStatusEl.textContent = `🏆 Skor tablosuna kaydedildi: ${res.username}${dailyNote}`;
+          lbStatusEl.style.color = "#86efac";
+        } else if (res && res.session) {
+          lbStatusEl.textContent = `🧪 ${res.reason}: ${res.username} — ${res.score} puan`;
+          lbStatusEl.style.color = "#fde68a";
+        } else {
+          const why = res && res.reason ? ` — ${res.reason}` : "";
+          lbStatusEl.textContent = `Skor kaydedilemedi${why}`;
+          lbStatusEl.style.color = "#fca5a5";
+        }
+      })
+      .catch(() => {
+        if (lbStatusEl) lbStatusEl.textContent = "Skor kaydedilemedi";
+      });
   }
 }
 

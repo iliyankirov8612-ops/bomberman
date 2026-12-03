@@ -8,7 +8,7 @@
 // api/leaderboard.js + Redis env değişkenlerini bağla.
 // =========================================================================
 
-const LB_USE_SERVER = false;
+const LB_USE_SERVER = true;
 
 const LB_API = "/api/leaderboard";
 const LB_STORAGE_KEY = "quarry_blast_leaderboard";
@@ -295,6 +295,11 @@ async function submitScoreToLeaderboard(result) {
     crates: Math.max(0, Math.floor(Number(result && result.crates) || 0)),
     time: Math.max(0, Number(result && result.time) || 0),
     victory: Boolean(result && result.victory),
+    dailyBonus: Math.max(
+      0,
+      Math.min(30, Math.floor(Number(result && result.dailyBonus) || 0))
+    ),
+    dailyDate: String((result && result.dailyDate) || ""),
     ts: Date.now()
   };
 
@@ -322,6 +327,7 @@ async function submitScoreToLeaderboard(result) {
 
   let online = false;
   let reason = "";
+  let serverDailyBonus = 0;
   try {
     if (!matchId) {
       throw new Error("Maç oturumu başlatılamadı (çevrimdışı)");
@@ -336,6 +342,7 @@ async function submitScoreToLeaderboard(result) {
       throw new Error((data && data.error) || `HTTP ${res.status}`);
     }
     online = true;
+    serverDailyBonus = Math.max(0, Math.floor(Number(data.dailyBonus) || 0));
   } catch (err) {
     online = false;
     reason = err && err.message ? err.message : "Bilinmeyen hata";
@@ -344,7 +351,15 @@ async function submitScoreToLeaderboard(result) {
   // Kayıt başarılı ya da başarısız, ekrandaki tabloyu hemen güncelle.
   refreshLeaderboard();
 
-  return { ok: true, online, session: false, reason, username: entry.username, score: entry.score };
+  return {
+    ok: true,
+    online,
+    session: false,
+    reason,
+    username: entry.username,
+    score: entry.score,
+    dailyBonus: serverDailyBonus
+  };
 }
 
 // Sayfa açıldığında yan paneli doldur.
